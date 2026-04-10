@@ -10,55 +10,70 @@ interface BarcodeScannerProps {
 }
 
 export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
-  const videoRef     = useRef<HTMLVideoElement>(null);
-  const readerRef    = useRef<BrowserMultiFormatReader | null>(null);
-  const detectedRef  = useRef(false);
-  const [error, setError]   = useState<string | null>(null);
-  const [ready, setReady]   = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const readerRef = useRef<BrowserMultiFormatReader | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const detectedRef = useRef(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     const start = async () => {
       try {
+        // 🔥 1. Get camera stream yourself (DO NOT let ZXing do this)
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" }
+          },
+          audio: false
+        });
+
+        if (cancelled) return;
+
+        streamRef.current = stream;
+
+        const video = videoRef.current!;
+        video.srcObject = stream;
+
+        // 🔥 Critical for Safari
+        await video.play();
+
+        // 🔥 2. Initialise ZXing AFTER video is stable
         const reader = new BrowserMultiFormatReader();
         readerRef.current = reader;
 
-        // Prefer rear camera
-        const devices = await BrowserMultiFormatReader.listVideoInputDevices();
-        const rear = devices.find((d) =>
-          /back|rear|environment/i.test(d.label)
-        ) ?? devices[devices.length - 1];
+        // Small delay helps Safari stabilise camera
+        setTimeout(() => {
+          if (cancelled) return;
 
-        if (!rear) {
-          setError("No camera found");
-          return;
-        }
+          setReady(true);
 
-        if (cancelled) return;
-        setReady(true);
-
-        await reader.decodeFromVideoDevice(
-          rear.deviceId,
-          videoRef.current!,
-          (result, err) => {
+          reader.decodeFromVideoElement(video, (result, err) => {
             if (cancelled) return;
+
             if (result && !detectedRef.current) {
               detectedRef.current = true;
-              // Haptic feedback if available
+
+              // Haptic feedback
               if (navigator.vibrate) navigator.vibrate(80);
+
               onDetected(result.getText());
             }
-            // NotFoundException fires every frame with no barcode — ignore it
+
+            // Ignore "no barcode found" noise
             if (err && !(err instanceof NotFoundException)) {
               console.warn("ZXing error:", err);
             }
-          }
-        );
+          });
+        }, 300);
+
       } catch (e: any) {
         if (!cancelled) {
           if (e?.name === "NotAllowedError") {
-            setError("Camera permission denied — please allow camera access and try again");
+            setError("Camera permission denied — please allow access");
           } else {
             setError("Could not start camera");
           }
@@ -70,7 +85,14 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
 
     return () => {
       cancelled = true;
+
+      // 🔥 Stop ZXing
       readerRef.current?.reset();
+
+      // 🔥 Stop camera properly
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
     };
   }, [onDetected]);
 
@@ -83,17 +105,17 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
           className="w-full h-full object-cover"
           playsInline
           muted
+          autoPlay
         />
 
         {/* Targeting overlay */}
         {ready && !error && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            {/* Dimmed surround */}
             <div className="absolute inset-0 bg-black/40" />
-            {/* Clear window */}
+
             <div className="relative w-64 h-40">
               <div className="absolute inset-0 border-2 border-white/20 rounded-lg" />
-              {/* Corner brackets */}
+
               {[
                 "top-0 left-0 border-t-2 border-l-2 rounded-tl-lg",
                 "top-0 right-0 border-t-2 border-r-2 rounded-tr-lg",
@@ -105,13 +127,13 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
                   className={`absolute w-6 h-6 border-primary ${cls}`}
                 />
               ))}
-              {/* Scanning line */}
+
               <div className="absolute inset-x-0 top-1/2 h-px bg-primary/70 animate-pulse" />
             </div>
           </div>
         )}
 
-        {/* Error state */}
+        {/* Error */}
         {error && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="bg-card rounded-xl p-6 text-center space-y-3 max-w-xs">
@@ -122,10 +144,12 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
           </div>
         )}
 
-        {/* Loading state */}
+        {/* Loading */}
         {!ready && !error && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-white/60 text-sm animate-pulse">Starting camera…</div>
+            <div className="text-white/60 text-sm animate-pulse">
+              Starting camera…
+            </div>
           </div>
         )}
       </div>
@@ -135,6 +159,7 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
         <p className="text-white/60 text-xs text-center">
           Point at a barcode — it will scan automatically
         </p>
+
         <Button
           variant="outline"
           onClick={onClose}

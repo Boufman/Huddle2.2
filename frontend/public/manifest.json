@@ -1,0 +1,82 @@
+{
+  "name": "Huddle FSE Debrief Tool",
+  "short_name": "Huddle",
+  "description": "Field service engineering debrief tool with AS/NZS 3551 compliance",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A0D14",
+  "theme_color": "#3B82F6",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/logo192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "business", "utilities"],
+  "shortcuts": [
+    {
+      "name": "New Work Order",
+      "short_name": "New WO",
+      "description": "Create a new work order",
+      "url": "/new",
+      "icons": [
+        {
+          "src": "/icons/new-wo.png",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Scan Equipment",
+      "short_name": "Scan",
+      "description": "Scan barcode or QR code",
+      "url": "/scan",
+      "icons": [
+        {
+          "src": "/icons/scan.png",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/dashboard.png",
+      "sizes": "540x720",
+      "type": "image/png"
+    },
+    {
+      "src": "/screenshots/work-order.png",
+      "sizes": "540x720",
+      "type": "image/png"
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false,
+  "offline_enabled": true,
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "photo",
+          "accept": ["image/*"]
+        }
+      ]
+    }
+  }
+}

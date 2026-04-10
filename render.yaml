@@ -1,0 +1,27 @@
+services:
+  # Backend API (FastAPI)
+  - type: web
+    name: huddle-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENV
+        value: production
+      - key: MONGO_URL
+        fromDatabase:
+          name: huddle-db
+          property: connectionString
+      - key: DB_NAME
+        value: huddle
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://huddle-app.onrender.com
+      - key: APP_URL
+        value: https://huddle-api.onrender.com
+
+databases:
+  - name: huddle-db
+    databaseName: huddle
+    plan: free
